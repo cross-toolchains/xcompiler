@@ -54,6 +54,13 @@ pub const SUPPORTED_TARGETS: &[GccTargetSpec] = &[
         version: "14.2.0-3",
         description: "RISC-V bare-metal GCC (Linux/macOS/Windows hosts)",
     },
+    GccTargetSpec {
+        target: "xtensa-esp-elf",
+        tool_prefix: "xtensa-esp-elf",
+        provider: "espressif/crosstool-NG",
+        version: "16.2.0_20261109",
+        description: "Espressif ESP32/S2/S3 Xtensa GCC (all 6 hosts incl. Windows ARM64)",
+    },
 ];
 
 #[derive(Debug, Clone)]
@@ -89,14 +96,23 @@ pub fn find_spec(target: &str) -> Result<GccTargetSpec, String> {
         return Ok(spec);
     }
 
-    if let Ok(parsed) = xtarget::Target::parse_loose(target)
-        && let Some(gnu) = parsed.gnu_triple()
-        && let Some(spec) = SUPPORTED_TARGETS
-            .iter()
-            .copied()
-            .find(|s| s.tool_prefix == gnu || s.target == parsed.as_str())
-    {
-        return Ok(spec);
+    if let Ok(parsed) = xtarget::Target::parse_loose(target) {
+        if parsed.rust_cfg().arch == "xtensa"
+            && let Some(spec) = SUPPORTED_TARGETS
+                .iter()
+                .copied()
+                .find(|s| s.target == "xtensa-esp-elf")
+        {
+            return Ok(spec);
+        }
+        if let Some(gnu) = parsed.gnu_triple()
+            && let Some(spec) = SUPPORTED_TARGETS
+                .iter()
+                .copied()
+                .find(|s| s.tool_prefix == gnu || s.target == parsed.as_str())
+        {
+            return Ok(spec);
+        }
     }
 
     let names: Vec<_> = SUPPORTED_TARGETS.iter().map(|s| s.target).collect();
@@ -118,6 +134,18 @@ fn xpack_host_tag(host: &str) -> Result<(&'static str, &'static str), String> {
     }
 }
 
+fn espressif_host_tag(host: &str) -> Result<(&'static str, &'static str), String> {
+    match host {
+        "x86_64-unknown-linux-gnu" => Ok(("x86_64-linux-gnu", "tar.gz")),
+        "aarch64-unknown-linux-gnu" => Ok(("aarch64-linux-gnu", "tar.gz")),
+        "aarch64-apple-darwin" => Ok(("aarch64-apple-darwin", "tar.gz")),
+        "x86_64-apple-darwin" => Ok(("x86_64-apple-darwin", "tar.gz")),
+        "x86_64-pc-windows-msvc" => Ok(("x86_64-w64-mingw32", "zip")),
+        "aarch64-pc-windows-msvc" => Ok(("aarch64-w64-mingw32", "zip")),
+        other => Err(format!("no Espressif prebuilt archive for host `{other}`")),
+    }
+}
+
 /// Builds the upstream download URL and filename for an `xgcc` target on `host`.
 pub fn gcc_download_url(spec: GccTargetSpec, host: &str) -> Result<(String, String), String> {
     if spec.provider.starts_with("xpack-dev-tools/") {
@@ -131,6 +159,14 @@ pub fn gcc_download_url(spec: GccTargetSpec, host: &str) -> Result<(String, Stri
         let filename = format!("xpack-{slug}-{}-{xpack_host}.{ext}", spec.version);
         let url = format!(
             "https://github.com/{repo}/releases/download/v{}/{filename}",
+            spec.version
+        );
+        Ok((url, filename))
+    } else if spec.provider == "espressif/crosstool-NG" {
+        let (esp_host, ext) = espressif_host_tag(host)?;
+        let filename = format!("{}-{}-{esp_host}.{ext}", spec.tool_prefix, spec.version);
+        let url = format!(
+            "https://github.com/espressif/crosstool-NG/releases/download/esp-{}/{filename}",
             spec.version
         );
         Ok((url, filename))
@@ -264,5 +300,20 @@ mod tests {
             find_spec("aarch64-w64-mingw32").unwrap().target,
             "aarch64-pc-windows-gnu"
         );
+        assert_eq!(
+            find_spec("xtensa-esp32-none-elf").unwrap().tool_prefix,
+            "xtensa-esp-elf"
+        );
+        assert_eq!(
+            find_spec("xtensa-esp32s3-espidf").unwrap().tool_prefix,
+            "xtensa-esp-elf"
+        );
+        let esp = find_spec("xtensa-esp-elf").unwrap();
+        let (esp_url, esp_file) = gcc_download_url(esp, "aarch64-pc-windows-msvc").unwrap();
+        assert_eq!(
+            esp_file,
+            "xtensa-esp-elf-16.2.0_20261109-aarch64-w64-mingw32.zip"
+        );
+        assert!(esp_url.contains("espressif/crosstool-NG/releases/download/esp-16.2.0_20261109/"));
     }
 }
