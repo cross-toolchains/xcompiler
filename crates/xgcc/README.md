@@ -64,7 +64,7 @@ xgcc install --target arm-none-eabi
 | `arm-none-eabi` | [`xpack-dev-tools/arm-none-eabi-gcc-xpack`](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack) |
 | `aarch64-none-elf` | [`xpack-dev-tools/aarch64-none-elf-gcc-xpack`](https://github.com/xpack-dev-tools/aarch64-none-elf-gcc-xpack) |
 | `riscv-none-elf` | [`xpack-dev-tools/riscv-none-elf-gcc-xpack`](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack) |
-| `xtensa-esp-elf` | [`espressif/crosstool-NG`](https://github.com/espressif/crosstool-NG) *(native across all 6 hosts incl. Windows ARM64)* |
+| `xtensa-esp-elf` | [`espressif/crosstool-NG`](https://github.com/espressif/crosstool-NG) |
 
 > [!NOTE]
 > **Windows ARM64 (`aarch64-pc-windows-msvc`) hosts:** Upstream xPack releases do not publish native `win32-arm64` host binaries because mainline GCC lacks complete Windows-on-Arm host support. `xgcc` automatically falls back to the `win32-x64` archive, which runs transparently on Windows 11 ARM64 via Prism x64 emulation. For native Windows ARM64 host binaries, use [`xllvm`](../xllvm/README.md).

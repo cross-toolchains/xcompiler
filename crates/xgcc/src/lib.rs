@@ -59,7 +59,7 @@ pub const SUPPORTED_TARGETS: &[GccTargetSpec] = &[
         tool_prefix: "xtensa-esp-elf",
         provider: "espressif/crosstool-NG",
         version: "16.2.0_20261109",
-        description: "Espressif ESP32/S2/S3 Xtensa GCC (all 6 hosts incl. Windows ARM64)",
+        description: "Espressif ESP32/S2/S3 Xtensa GCC (Linux/macOS/Windows hosts)",
     },
 ];
 
