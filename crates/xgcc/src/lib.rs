@@ -27,6 +27,13 @@ pub const SUPPORTED_TARGETS: &[GccTargetSpec] = &[
         description: "Windows x86_64 MinGW-w64 GCC (Linux/macOS/Windows hosts)",
     },
     GccTargetSpec {
+        target: "i686-pc-windows-gnu",
+        tool_prefix: "i686-w64-mingw32",
+        provider: "xpack-dev-tools/mingw-w64-gcc-xpack",
+        version: "15.2.0-2",
+        description: "Windows x86 (32-bit) MinGW-w64 GCC (Linux/macOS/Windows hosts)",
+    },
+    GccTargetSpec {
         target: "aarch64-pc-windows-gnu",
         tool_prefix: "aarch64-w64-mingw32",
         provider: "arm/gnu-toolchain-for-windows-on-arm64",
@@ -295,6 +302,14 @@ mod tests {
         assert_eq!(
             find_spec("x86_64-w64-mingw32").unwrap().target,
             "x86_64-pc-windows-gnu"
+        );
+        assert_eq!(
+            find_spec("i686-w64-mingw32").unwrap().target,
+            "i686-pc-windows-gnu"
+        );
+        assert_eq!(
+            find_spec("i686-pc-windows-gnu").unwrap().tool_prefix,
+            "i686-w64-mingw32"
         );
         assert_eq!(
             find_spec("aarch64-w64-mingw32").unwrap().target,
