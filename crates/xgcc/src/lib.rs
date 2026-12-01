@@ -409,8 +409,9 @@ fn resolve_linux_cross_download(
                 ));
             };
             // Windows ARM64 runs x64 MinGW host binaries transparently via Prism emulation.
-            let filename =
-                format!("arm-gnu-toolchain-{ARM_GNU_TOOLCHAIN_VERSION}-mingw-w64-x86_64-{arm_prefix}.zip");
+            let filename = format!(
+                "arm-gnu-toolchain-{ARM_GNU_TOOLCHAIN_VERSION}-mingw-w64-x86_64-{arm_prefix}.zip"
+            );
             let url = format!(
                 "https://developer.arm.com/-/media/Files/downloads/gnu/{ARM_GNU_TOOLCHAIN_VERSION}/binrel/{filename}"
             );
@@ -436,8 +437,9 @@ fn resolve_linux_cross_download(
                     spec.target
                 ));
             }
-            let filename =
-                format!("arm-gnu-toolchain-{ARM_GNU_TOOLCHAIN_VERSION}-aarch64-{arm_prefix}.tar.xz");
+            let filename = format!(
+                "arm-gnu-toolchain-{ARM_GNU_TOOLCHAIN_VERSION}-aarch64-{arm_prefix}.tar.xz"
+            );
             let url = format!(
                 "https://developer.arm.com/-/media/Files/downloads/gnu/{ARM_GNU_TOOLCHAIN_VERSION}/binrel/{filename}"
             );
@@ -632,7 +634,10 @@ mod tests {
         let dl = resolve_gcc_download(aarch64_gnu, "x86_64-unknown-linux-gnu").unwrap();
         assert_eq!(dl.provider, "cross-tools/gnu-cross");
         assert_eq!(dl.filename, "aarch64-unknown-linux-gnu.tar.xz");
-        assert!(dl.url.contains("cross-tools/gnu-cross/releases/download/20261001/"));
+        assert!(
+            dl.url
+                .contains("cross-tools/gnu-cross/releases/download/20261001/")
+        );
 
         let riscv_musl = find_spec("riscv64gc-unknown-linux-musl").unwrap();
         let dl = resolve_gcc_download(riscv_musl, "x86_64-unknown-linux-gnu").unwrap();
@@ -646,12 +651,18 @@ mod tests {
         // 2. macOS hosts -> messense/homebrew-macos-cross-toolchains
         let dl = resolve_gcc_download(aarch64_gnu, "aarch64-apple-darwin").unwrap();
         assert_eq!(dl.provider, "messense/homebrew-macos-cross-toolchains");
-        assert_eq!(dl.filename, "aarch64-unknown-linux-gnu-aarch64-darwin.tar.gz");
+        assert_eq!(
+            dl.filename,
+            "aarch64-unknown-linux-gnu-aarch64-darwin.tar.gz"
+        );
         assert!(dl.url.contains("releases/download/v15.2.0/"));
 
         let x64_musl = find_spec("x86_64-unknown-linux-musl").unwrap();
         let dl = resolve_gcc_download(x64_musl, "x86_64-apple-darwin").unwrap();
-        assert_eq!(dl.filename, "x86_64-unknown-linux-musl-x86_64-darwin.tar.gz");
+        assert_eq!(
+            dl.filename,
+            "x86_64-unknown-linux-musl-x86_64-darwin.tar.gz"
+        );
 
         // riscv64 is not published by messense -> strict Err on macOS
         assert!(resolve_gcc_download(riscv_musl, "aarch64-apple-darwin").is_err());
