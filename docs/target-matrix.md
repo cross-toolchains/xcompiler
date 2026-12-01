@@ -40,7 +40,7 @@ xcompiler resolve --target xtensa-esp-elf --backend llvm --fallback
 ## 2. Support Matrix
 
 **Columns:**
-- **`xllvm (all 6 hosts)`**: `xllvm` ships portable `clang` + `lld` on all 6 hosts (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win-x64`, `win-arm64`), so it is a single column rather than 6 identical columns. Pair with the listed `xsysroot` crate (e.g. `xlinux`, `xmac`, `xwin`) for OS headers & libraries.
+- **`xllvm (all 6 hosts)`**: `xllvm` ships portable `clang` + `lld` on all 6 hosts (`linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, `win-x64`, `win-arm64`), so it is a single column rather than 6 identical columns. Pair with the listed `xsysroot` crate (e.g. `xlinux`, `xmac`, `xwindows`) for OS headers & libraries.
 - **`xgcc (<host>)`**: Prebuilt cross-**GCC** toolchains vary by host OS/arch, so each host has its own column showing which `xgcc` upstream provider is downloaded (`xPack`, `gnu-cross`, `musl-cross`, `messense`, `Arm`, `Espressif`).
 - **`—`**: Not available for that backend on that host (fails in strict mode; routes to the other backend when `--fallback` is enabled).
 
@@ -48,7 +48,7 @@ xcompiler resolve --target xtensa-esp-elf --backend llvm --fallback
 
 ### 2.1 OS Targets (LLVM-primary)
 
-These targets are served by `xllvm` (`clang` + `lld`) paired with `xsysroot` (`xmac`, `xios`, `xdroid`, `xohos`, `xwin`). No prebuilt `xgcc` exists.
+These targets are served by `xllvm` (`clang` + `lld`) paired with `xsysroot` (`xmac`, `xios`, `xdroid`, `xohos`, `xwindows`). No prebuilt `xgcc` exists.
 
 | Target | `xllvm (all 6 hosts)` | `xgcc (all 6 hosts)` | Sysroot (`xsysroot`) |
 | :--- | :---: | :---: | :--- |
@@ -56,8 +56,8 @@ These targets are served by `xllvm` (`clang` + `lld`) paired with `xsysroot` (`x
 | `aarch64-apple-ios` / `*-apple-ios-sim` | ✅ | — | `xios` |
 | `aarch64-linux-android` / `armv7-linux-androideabi` / `x86_64-linux-android` | ✅ | — | `xdroid` |
 | `aarch64-unknown-linux-ohos` / `armv7-unknown-linux-ohos` / `x86_64-unknown-linux-ohos` | ✅ | — | `xohos` |
-| `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc` / `i686-pc-windows-msvc` | ✅ | — | `xwin` |
-| `x86_64-pc-windows-gnullvm` / `aarch64-pc-windows-gnullvm` | ✅ | — | LLVM MinGW |
+| `x86_64-pc-windows-msvc` / `aarch64-pc-windows-msvc` / `i686-pc-windows-msvc` | ✅ | — | `xwindows` |
+| `x86_64-pc-windows-gnullvm` / `aarch64-pc-windows-gnullvm` | ✅ | — | `xwindows` (MinGW/UCRT) |
 | `wasm32-unknown-unknown` / `wasm32-wasip1` / `wasm32-wasip2` | ✅ | — | Built-in `wasm-ld` |
 
 ### 2.2 Windows MinGW-w64 (`*-pc-windows-gnu`)
