@@ -8,9 +8,9 @@
 
 <h1>xgcc</h1>
 
-**Portable prebuilt cross-GCC toolchain manager for Windows MinGW-w64 and embedded bare-metal targets.**
+**Portable prebuilt cross-GCC toolchain manager for Linux (`gnu`/`musl`), Windows MinGW-w64, and embedded bare-metal targets.**
 
-Downloads official/xPack prebuilt toolchains across Linux, macOS, and Windows hosts without building GCC from source.
+Downloads official/xPack/community prebuilt toolchains across Linux, macOS, and Windows hosts without building GCC from source. See **[`docs/target-matrix.md`](../../docs/target-matrix.md)** for full host × target coverage.
 
 </div>
 
@@ -59,6 +59,8 @@ xgcc install --target arm-none-eabi
 
 | Target | Upstream |
 | :--- | :--- |
+| `*-unknown-linux-gnu` | [`cross-tools/gnu-cross`](https://github.com/cross-tools/gnu-cross) (Linux x64), [`messense/homebrew-macos-cross-toolchains`](https://github.com/messense/homebrew-macos-cross-toolchains) (macOS), [Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) (Windows & Linux ARM64 → ARM Linux) |
+| `*-unknown-linux-musl` | [`cross-tools/musl-cross`](https://github.com/cross-tools/musl-cross) (Linux x64), [`messense/homebrew-macos-cross-toolchains`](https://github.com/messense/homebrew-macos-cross-toolchains) (macOS) |
 | `x86_64-pc-windows-gnu` | [`xpack-dev-tools/mingw-w64-gcc-xpack`](https://github.com/xpack-dev-tools/mingw-w64-gcc-xpack) |
 | `i686-pc-windows-gnu` | [`xpack-dev-tools/mingw-w64-gcc-xpack`](https://github.com/xpack-dev-tools/mingw-w64-gcc-xpack) |
 | `aarch64-pc-windows-gnu` | [`arm/gnu-toolchain-for-windows-on-arm64`](https://github.com/arm/gnu-toolchain-for-windows-on-arm64) |

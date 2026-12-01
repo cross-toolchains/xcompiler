@@ -23,6 +23,7 @@ clap = { workspace = true, optional = true }
 xcompiler-core.workspace = true
 xgcc = { workspace = true, default-features = false }
 xllvm = { workspace = true, default-features = false }
+xtarget.workspace = true
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }.{ archive-format }"

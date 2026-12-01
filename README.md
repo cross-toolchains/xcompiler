@@ -15,9 +15,11 @@ Pairs directly with [`xsysroot`](https://github.com/cross-toolchains/xsysroot) a
 | Crate | Engine | Targets | Upstream |
 | :--- | :--- | :--- | :--- |
 | [`xllvm`](crates/xllvm/README.md) | **LLVM** (`clang` + `lld` + binutils) | Linux, Windows MSVC & gnullvm, macOS, iOS, Android, OpenHarmony, WebAssembly | [`cross-toolchains/llvm-slim`](https://github.com/cross-toolchains/llvm-slim)<br>[`kernel.org/pub/tools/llvm`](https://www.kernel.org/pub/tools/llvm/) |
-| [`xgcc`](crates/xgcc/README.md) | **GCC** (cross) | Windows MinGW (`*-pc-windows-gnu`), Embedded bare-metal (`arm-none-eabi`, `aarch64-none-elf`, `riscv-none-elf`) | [`xpack-dev-tools/mingw-w64-gcc-xpack`](https://github.com/xpack-dev-tools/mingw-w64-gcc-xpack)<br>[`xpack-dev-tools/arm-none-eabi-gcc-xpack`](https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack)<br>[`xpack-dev-tools/aarch64-none-elf-gcc-xpack`](https://github.com/xpack-dev-tools/aarch64-none-elf-gcc-xpack)<br>[`xpack-dev-tools/riscv-none-elf-gcc-xpack`](https://github.com/xpack-dev-tools/riscv-none-elf-gcc-xpack)<br>[`arm/gnu-toolchain-for-windows-on-arm64`](https://github.com/arm/gnu-toolchain-for-windows-on-arm64) |
-| `xcompiler` | Unified CLI + Lib | Re-exports `xllvm` & `xgcc` with a unified `ResolvedCompiler` API | — |
+| [`xgcc`](crates/xgcc/README.md) | **GCC** (cross) | Linux (`gnu` / `musl`), Windows MinGW (`*-pc-windows-gnu`), Embedded bare-metal (`arm-none-eabi`, `aarch64-none-elf`, `riscv-none-elf`, `xtensa-esp-elf`) | [`cross-tools/gnu-cross`](https://github.com/cross-tools/gnu-cross), [`cross-tools/musl-cross`](https://github.com/cross-tools/musl-cross)<br>[`messense/homebrew-macos-cross-toolchains`](https://github.com/messense/homebrew-macos-cross-toolchains)<br>[Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)<br>[`xpack-dev-tools/*-gcc-xpack`](https://github.com/xpack-dev-tools)<br>[`espressif/crosstool-NG`](https://github.com/espressif/crosstool-NG) |
+| `xcompiler` | Unified CLI + Lib | Re-exports `xllvm` & `xgcc` with 4-mode fallback dispatch (`ResolveOptions`) and `xcompiler matrix` | — |
 | `xcompiler-core` | Shared Lib | Streaming HTTP, pure-Rust `.tar.xz`/`.tar.gz`/`.zip`, progress bars, `cli-table` | — |
+
+See **[`docs/target-matrix.md`](docs/target-matrix.md)** for the full Target × Host support matrix and the 4-mode dispatch policy (`strict llvm`, `strict gcc`, `llvm first fallback gcc`, `gcc first fallback llvm`).
 
 ## 📦 Install
 
@@ -58,9 +60,14 @@ clang hello.c -o hello
 xlinux splat --target x86_64-unknown-linux-gnu --clang "$(xllvm path --managed)"
 ~/.cache/xlinux/splat/x86_64-unknown-linux-gnu.2.31/bin/x86_64-unknown-linux-gnu-clang hello.c -o hello_linux
 
-# 4) Or use xgcc to cross-compile Windows MinGW / ARM bare-metal
+# 4) Or use xgcc to cross-compile Linux / Windows MinGW / ARM bare-metal
 xcompiler install gcc --target x86_64-pc-windows-gnu
 "$(xgcc path --target x86_64-pc-windows-gnu)" hello.c -o hello.exe
+
+# 5) Inspect the live Target x Host support matrix & test 4-mode fallback dispatch
+xcompiler matrix
+xcompiler resolve --target x86_64-unknown-linux-gnu --backend gcc --fallback
+xcompiler resolve --target xtensa-esp-elf --backend llvm --fallback
 ```
 
 ### As a Rust library

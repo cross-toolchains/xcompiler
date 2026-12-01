@@ -5,10 +5,13 @@ use std::process::ExitCode;
 
 use clap::{Args, Parser, Subcommand};
 
-use xcompiler_core::print_table;
-use xgcc::{SUPPORTED_TARGETS, default_cache_dir, find_installed_gcc, find_spec, install_gcc};
+use xcompiler_core::{host_triple, print_table};
+use xgcc::{
+    SUPPORTED_TARGETS, default_cache_dir, find_installed_gcc, find_spec, install_gcc,
+    resolve_gcc_download,
+};
 
-/// Portable prebuilt cross-GCC toolchain manager (MinGW-w64 & embedded bare-metal).
+/// Portable prebuilt cross-GCC toolchain manager (Linux gnu/musl, MinGW-w64 & embedded bare-metal).
 #[derive(Debug, Parser)]
 #[command(name = "xgcc", version, about, arg_required_else_help = true)]
 struct Cli {
@@ -41,13 +44,21 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
         Commands::List => {
+            let host = host_triple().ok();
             let rows = SUPPORTED_TARGETS
                 .iter()
                 .map(|s| {
+                    let (version, provider) = match host {
+                        Some(h) => match resolve_gcc_download(*s, h) {
+                            Ok(dl) => (dl.version.to_string(), dl.provider.to_string()),
+                            Err(_) => ("-".to_string(), format!("(unsupported on {h})")),
+                        },
+                        None => (s.version.to_string(), s.provider.to_string()),
+                    };
                     vec![
                         s.target.to_string(),
-                        s.version.to_string(),
-                        s.provider.to_string(),
+                        version,
+                        provider,
                         s.description.to_string(),
                     ]
                 })
