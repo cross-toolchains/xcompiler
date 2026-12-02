@@ -179,8 +179,26 @@ pub fn install_llvm(opts: &InstallOptions) -> Result<LlvmToolchain, String> {
     pb.finish_with_message(format_status("📦", "installed"));
 
     inspect_bin_dir(&install_dir.join("bin"), true).ok_or_else(|| {
+        let bin_dir = install_dir.join("bin");
+        let exe = if cfg!(windows) { ".exe" } else { "" };
+        let clang = bin_dir.join(format!("clang{exe}"));
+        let detail = if !clang.is_file() {
+            format!("missing {}", clang.display())
+        } else if find_lld_for(&bin_dir).is_none() {
+            format!("missing lld/ld.lld in {}", bin_dir.display())
+        } else {
+            match Command::new(&clang).arg("--version").output() {
+                Ok(out) => format!(
+                    "clang --version exited {:?}: stdout=`{}` stderr=`{}`",
+                    out.status.code(),
+                    String::from_utf8_lossy(&out.stdout).trim(),
+                    String::from_utf8_lossy(&out.stderr).trim()
+                ),
+                Err(e) => format!("failed spawning {}: {e}", clang.display()),
+            }
+        };
         format!(
-            "extracted archive at {} did not contain clang + lld under bin/",
+            "extracted archive at {} failed validation: {detail}",
             install_dir.display()
         )
     })
