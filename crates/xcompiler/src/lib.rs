@@ -90,23 +90,76 @@ impl ResolvedCompiler {
 
 /// Returns `true` if portable `xllvm` (`cross-toolchains/llvm-slim`) includes a backend for `target`.
 ///
-/// Architectures excluded from standard upstream LLVM (such as `xtensa`, `m68k`, `sh4`,
-/// `microblaze`, `or1k`, `alpha`) return `false` so `llvm first, fallback gcc` can route
-/// them cleanly to `xgcc`.
+/// Matches the exact 11 LLVM backends compiled into `llvm-slim`:
+/// `X86`, `AArch64`, `ARM`, `RISCV`, `WebAssembly`, `LoongArch`, `PowerPC`, `SystemZ`, `Mips`,
+/// `Sparc`, and `BPF`.
+///
+/// Architectures excluded from `llvm-slim` (such as `xtensa`, `m68k`, `avr`, `msp430`,
+/// `hexagon`, `nvptx64`, `amdgcn`, `sh4`, `microblaze`, `or1k`, `alpha`) return `false` so
+/// `llvm first, fallback gcc` can route them cleanly to `xgcc`.
 pub fn llvm_supports_target(target: &str) -> bool {
-    let lower = target.to_ascii_lowercase();
-    for unsupported in ["xtensa", "m68k", "sh4", "microblaze", "or1k", "alpha"] {
-        if lower.starts_with(unsupported) {
-            return false;
-        }
-    }
     if let Ok(parsed) = xtarget::Target::parse_loose(target) {
         let arch = parsed.rust_cfg().arch;
-        if matches!(arch, "xtensa" | "m68k" | "avr") {
-            return false;
+        if arch != "unknown" {
+            return matches!(
+                arch,
+                "x86"
+                    | "x86_64"
+                    | "aarch64"
+                    | "arm64ec"
+                    | "arm"
+                    | "riscv32"
+                    | "riscv64"
+                    | "wasm32"
+                    | "wasm64"
+                    | "loongarch32"
+                    | "loongarch64"
+                    | "powerpc"
+                    | "powerpc64"
+                    | "s390x"
+                    | "mips"
+                    | "mips32r6"
+                    | "mips64"
+                    | "mips64r6"
+                    | "sparc"
+                    | "sparc64"
+                    | "bpf"
+            );
         }
     }
-    true
+
+    let first = target
+        .split('-')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    matches!(
+        first.as_str(),
+        "x86"
+            | "x86_64"
+            | "i386"
+            | "i486"
+            | "i586"
+            | "i686"
+            | "s390x"
+            | "systemz"
+            | "bpf"
+            | "bpfel"
+            | "bpfeb"
+    ) || first.starts_with("x86_64")
+        || first.starts_with("aarch64")
+        || first.starts_with("arm64")
+        || first.starts_with("arm")
+        || first.starts_with("thumb")
+        || first.starts_with("riscv")
+        || first.starts_with("wasm32")
+        || first.starts_with("wasm64")
+        || first.starts_with("loongarch")
+        || first.starts_with("powerpc")
+        || first.starts_with("ppc")
+        || first.starts_with("mips")
+        || first.starts_with("sparc")
+        || first.starts_with("bpf")
 }
 
 /// Pure planning function: decides which [`CompilerBackend`] will be selected for
@@ -290,5 +343,87 @@ mod tests {
             .unwrap(),
             CompilerBackend::Llvm
         );
+    }
+
+    #[test]
+    fn llvm_supports_target_matches_llvm_slim_backends() {
+        let supported = [
+            // X86
+            "i686-unknown-linux-gnu",
+            "x86_64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+            // AArch64
+            "aarch64-unknown-linux-gnu",
+            "aarch64-apple-darwin",
+            "arm64ec-pc-windows-msvc",
+            // ARM
+            "arm-unknown-linux-gnueabihf",
+            "armv7-unknown-linux-gnueabihf",
+            "thumbv7em-none-eabihf",
+            "arm-none-eabi",
+            // RISCV
+            "riscv32imac-unknown-none-elf",
+            "riscv64gc-unknown-linux-gnu",
+            "riscv64-unknown-linux-gnu",
+            "riscv-none-elf",
+            // WebAssembly
+            "wasm32-unknown-unknown",
+            "wasm32-wasip1",
+            "wasm64-unknown-unknown",
+            // LoongArch
+            "loongarch32-unknown-none",
+            "loongarch64-unknown-linux-gnu",
+            "loongarch64-unknown-linux-musl",
+            // PowerPC
+            "powerpc-unknown-linux-gnu",
+            "powerpc64-unknown-linux-gnu",
+            "powerpc64le-unknown-linux-gnu",
+            // SystemZ
+            "s390x-unknown-linux-gnu",
+            "s390x-unknown-linux-musl",
+            // Mips
+            "mips-unknown-linux-gnu",
+            "mipsel-unknown-linux-musl",
+            "mips64-unknown-linux-gnuabi64",
+            "mips64el-unknown-linux-gnuabi64",
+            // Sparc
+            "sparc-unknown-linux-gnu",
+            "sparc64-unknown-linux-gnu",
+            "sparcv9-sun-solaris",
+            // BPF
+            "bpf",
+            "bpfel-unknown-none",
+            "bpfeb-unknown-none",
+        ];
+        for target in supported {
+            assert!(
+                llvm_supports_target(target),
+                "expected llvm-slim to support `{target}`"
+            );
+        }
+
+        let unsupported = [
+            "xtensa-esp-elf",
+            "xtensa-esp32-none-elf",
+            "m68k-unknown-linux-gnu",
+            "avr-unknown-gnu-atmega328",
+            "avr-none",
+            "msp430-none-elf",
+            "hexagon-unknown-linux-musl",
+            "nvptx64-nvidia-cuda",
+            "amdgcn-amd-amdhsa",
+            "sh4-unknown-linux-gnu",
+            "microblaze-unknown-linux-gnu",
+            "or1k-unknown-none",
+            "alpha-unknown-linux-gnu",
+            "csky-unknown-linux-gnuabiv2",
+            "spirv-unknown-vulkan1.2",
+        ];
+        for target in unsupported {
+            assert!(
+                !llvm_supports_target(target),
+                "expected llvm-slim NOT to support `{target}`"
+            );
+        }
     }
 }
