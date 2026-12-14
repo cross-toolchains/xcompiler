@@ -11,8 +11,8 @@ use xcompiler_core::{
     make_bytes_bar,
 };
 
-pub const DEFAULT_LLVM_VERSION: &str = "23.1.6";
-pub const KNOWN_LLVM_VERSIONS: &[&str] = &["23.1.6", "23.1.5", "22.1.0", "21.1.0"];
+pub const DEFAULT_LLVM_VERSION: &str = "23.1.7";
+pub const KNOWN_LLVM_VERSIONS: &[&str] = &["23.1.7", "23.1.5", "22.1.0", "21.1.0"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LlvmSource {
@@ -276,26 +276,26 @@ mod tests {
     #[test]
     fn builds_llvm_slim_urls_for_all_hosts() {
         let (url, file) =
-            llvm_download_url("23.1.6", LlvmSource::Slim, "x86_64-unknown-linux-gnu").unwrap();
-        assert_eq!(file, "llvm-slim-23.1.6-x86_64-unknown-linux-gnu.tar.xz");
-        assert!(url.contains("/releases/download/llvm-23.1.6/"));
+            llvm_download_url("23.1.7", LlvmSource::Slim, "x86_64-unknown-linux-gnu").unwrap();
+        assert_eq!(file, "llvm-slim-23.1.7-x86_64-unknown-linux-gnu.tar.xz");
+        assert!(url.contains("/releases/download/llvm-23.1.7/"));
 
         let (win_url, win_file) =
-            llvm_download_url("23.1.6", LlvmSource::Slim, "x86_64-pc-windows-msvc").unwrap();
-        assert_eq!(win_file, "llvm-slim-23.1.6-x86_64-pc-windows-msvc.zip");
+            llvm_download_url("23.1.7", LlvmSource::Slim, "x86_64-pc-windows-msvc").unwrap();
+        assert_eq!(win_file, "llvm-slim-23.1.7-x86_64-pc-windows-msvc.zip");
         assert!(win_url.ends_with(".zip"));
     }
 
     #[test]
     fn builds_kernel_org_urls_for_linux_only() {
         let (url, _) =
-            llvm_download_url("23.1.6", LlvmSource::KernelOrg, "x86_64-unknown-linux-gnu").unwrap();
+            llvm_download_url("23.1.7", LlvmSource::KernelOrg, "x86_64-unknown-linux-gnu").unwrap();
         assert_eq!(
             url,
-            "https://www.kernel.org/pub/tools/llvm/files/llvm-23.1.6-x86_64.tar.xz"
+            "https://www.kernel.org/pub/tools/llvm/files/llvm-23.1.7-x86_64.tar.xz"
         );
         assert!(
-            llvm_download_url("23.1.6", LlvmSource::KernelOrg, "aarch64-apple-darwin").is_err()
+            llvm_download_url("23.1.7", LlvmSource::KernelOrg, "aarch64-apple-darwin").is_err()
         );
     }
 }

@@ -52,7 +52,7 @@ cargo install xcompiler
 xcompiler doctor
 
 # 2) Install portable slim LLVM (~26 MiB) and expose clang/lld in your shell
-xcompiler install llvm 23.1.6
+xcompiler install llvm 23.1.7
 eval "$(xllvm env --managed)"
 clang hello.c -o hello
 

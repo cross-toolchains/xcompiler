@@ -47,7 +47,7 @@ cargo install xllvm
 xllvm doctor
 
 # Install portable slim LLVM and add clang/lld to PATH
-xllvm install 23.1.6
+xllvm install 23.1.7
 eval "$(xllvm env --managed)"
 
 # Compile a C program directly
