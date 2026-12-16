@@ -22,11 +22,17 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// List known LLVM versions and download URLs for the current host.
+    /// List available LLVM versions and download URLs for the current host.
     List {
         /// Upstream source (`slim` or `kernel-org`).
         #[arg(long, default_value = "slim")]
         source: String,
+        /// Maximum number of recent versions to display (ignored when `--all` is set).
+        #[arg(short = 'n', long, default_value_t = 10)]
+        limit: usize,
+        /// Display all available versions without truncation.
+        #[arg(long)]
+        all: bool,
     },
     /// Download and install a portable slim LLVM toolchain.
     Install(InstallArgs),
@@ -75,7 +81,7 @@ struct ResolveArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
-        Commands::List { source } => {
+        Commands::List { source, limit, all } => {
             let src = match LlvmSource::parse(&source) {
                 Ok(s) => s,
                 Err(e) => {
@@ -97,7 +103,13 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let rows: Vec<Vec<String>> = versions
+            let total = versions.len();
+            let shown = if all {
+                &versions[..]
+            } else {
+                &versions[..total.min(limit)]
+            };
+            let rows: Vec<Vec<String>> = shown
                 .iter()
                 .filter_map(|v| {
                     llvm_download_url(v, src, host)
@@ -106,6 +118,12 @@ fn main() -> ExitCode {
                 })
                 .collect();
             print_table(&["VERSION", "HOST", "URL"], rows);
+            if !all && total > shown.len() {
+                eprintln!(
+                    "Showing latest {} of {total} versions (use `--all` or `--limit <N>` to see more).",
+                    shown.len()
+                );
+            }
             ExitCode::SUCCESS
         }
         Commands::Install(args) => {

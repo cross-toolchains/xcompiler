@@ -13,7 +13,8 @@ use xcompiler_core::{
 
 pub const DEFAULT_LLVM_VERSION: &str = "23.1.7";
 
-const LLVM_SLIM_RELEASES_ATOM: &str = "https://github.com/cross-toolchains/llvm-slim/releases.atom";
+const LLVM_SLIM_SHA256SUMS_URL: &str =
+    "https://raw.githubusercontent.com/cross-toolchains/llvm-slim/index/sha256sums.txt";
 const KERNEL_ORG_SHA256SUMS_URL: &str =
     "https://www.kernel.org/pub/tools/llvm/files/sha256sums.asc";
 
@@ -115,37 +116,25 @@ pub fn llvm_download_url(
 pub fn list_available_versions(source: LlvmSource, host: &str) -> Result<Vec<String>, String> {
     match source {
         LlvmSource::Slim => {
-            let body = fetch_text(LLVM_SLIM_RELEASES_ATOM)?;
-            Ok(parse_github_releases_atom(&body))
+            let ext = if host.contains("windows") {
+                "zip"
+            } else {
+                "tar.xz"
+            };
+            let suffix = format!("-{host}.{ext}");
+            let body = fetch_text(LLVM_SLIM_SHA256SUMS_URL)?;
+            Ok(parse_sha256sums(&body, "llvm-slim-", &suffix))
         }
         LlvmSource::KernelOrg => {
             let arch = kernel_org_arch(host)?;
+            let suffix = format!("-{arch}.tar.xz");
             let body = fetch_text(KERNEL_ORG_SHA256SUMS_URL)?;
-            Ok(parse_kernel_org_sha256sums(&body, arch))
+            Ok(parse_sha256sums(&body, "llvm-", &suffix))
         }
     }
 }
 
-fn parse_github_releases_atom(xml: &str) -> Vec<String> {
-    const MARKER: &str = "/releases/tag/llvm-";
-    let mut versions = Vec::new();
-    let mut rest = xml;
-    while let Some(pos) = rest.find(MARKER) {
-        rest = &rest[pos + MARKER.len()..];
-        let Some(end) = rest.find(['"', '\'', '<', ' ', '\r', '\n']) else {
-            break;
-        };
-        let ver = &rest[..end];
-        rest = &rest[end..];
-        if !ver.is_empty() && !versions.iter().any(|v| v == ver) {
-            versions.push(ver.to_string());
-        }
-    }
-    versions
-}
-
-fn parse_kernel_org_sha256sums(body: &str, arch: &str) -> Vec<String> {
-    let suffix = format!("-{arch}.tar.xz");
+fn parse_sha256sums(body: &str, prefix: &str, suffix: &str) -> Vec<String> {
     let mut versions = Vec::new();
     for line in body.lines() {
         let mut parts = line.split_whitespace();
@@ -156,8 +145,8 @@ fn parse_kernel_org_sha256sums(body: &str, arch: &str) -> Vec<String> {
             continue;
         };
         if let Some(ver) = filename
-            .strip_prefix("llvm-")
-            .and_then(|s| s.strip_suffix(&suffix))
+            .strip_prefix(prefix)
+            .and_then(|s| s.strip_suffix(suffix))
             && !ver.is_empty()
             && !versions.iter().any(|v| v == ver)
         {
@@ -369,24 +358,19 @@ mod tests {
     }
 
     #[test]
-    fn parses_github_releases_atom() {
-        let atom = r#"
-        <entry>
-          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/llvm-23.1.8"/>
-        </entry>
-        <entry>
-          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/llvm-23.1.7"/>
-        </entry>
-        <entry>
-          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/v0.1.0"/>
-        </entry>
-        <entry>
-          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/llvm-23.1.8"/>
-        </entry>
-        "#;
+    fn parses_llvm_slim_sha256sums() {
+        let manifest = "\
+4e7294f7  llvm-slim-23.1.7-aarch64-apple-darwin.tar.xz
+048a5472  llvm-slim-23.1.7-x86_64-pc-windows-msvc.zip
+22d2bf53  llvm-slim-23.1.8-aarch64-apple-darwin.tar.xz
+";
         assert_eq!(
-            parse_github_releases_atom(atom),
+            parse_sha256sums(manifest, "llvm-slim-", "-aarch64-apple-darwin.tar.xz"),
             vec!["23.1.8".to_string(), "23.1.7".to_string()]
+        );
+        assert_eq!(
+            parse_sha256sums(manifest, "llvm-slim-", "-x86_64-pc-windows-msvc.zip"),
+            vec!["23.1.7".to_string()]
         );
     }
 
@@ -404,11 +388,11 @@ fb1a2d46  llvm-23.1.7-aarch64.tar.xz
 -----BEGIN PGP SIGNATURE-----
 ";
         assert_eq!(
-            parse_kernel_org_sha256sums(manifest, "x86_64"),
+            parse_sha256sums(manifest, "llvm-", "-x86_64.tar.xz"),
             vec!["23.1.7".to_string(), "11.1.0".to_string()]
         );
         assert_eq!(
-            parse_kernel_org_sha256sums(manifest, "aarch64"),
+            parse_sha256sums(manifest, "llvm-", "-aarch64.tar.xz"),
             vec!["23.1.7".to_string(), "11.1.0".to_string()]
         );
     }
