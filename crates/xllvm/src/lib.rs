@@ -13,8 +13,7 @@ use xcompiler_core::{
 
 pub const DEFAULT_LLVM_VERSION: &str = "23.1.7";
 
-const LLVM_SLIM_RELEASES_API: &str =
-    "https://api.github.com/repos/cross-toolchains/llvm-slim/releases?per_page=100";
+const LLVM_SLIM_RELEASES_ATOM: &str = "https://github.com/cross-toolchains/llvm-slim/releases.atom";
 const KERNEL_ORG_SHA256SUMS_URL: &str =
     "https://www.kernel.org/pub/tools/llvm/files/sha256sums.asc";
 
@@ -116,8 +115,8 @@ pub fn llvm_download_url(
 pub fn list_available_versions(source: LlvmSource, host: &str) -> Result<Vec<String>, String> {
     match source {
         LlvmSource::Slim => {
-            let body = fetch_text(LLVM_SLIM_RELEASES_API)?;
-            Ok(parse_github_releases_versions(&body))
+            let body = fetch_text(LLVM_SLIM_RELEASES_ATOM)?;
+            Ok(parse_github_releases_atom(&body))
         }
         LlvmSource::KernelOrg => {
             let arch = kernel_org_arch(host)?;
@@ -127,28 +126,18 @@ pub fn list_available_versions(source: LlvmSource, host: &str) -> Result<Vec<Str
     }
 }
 
-fn parse_github_releases_versions(json: &str) -> Vec<String> {
+fn parse_github_releases_atom(xml: &str) -> Vec<String> {
+    const MARKER: &str = "/releases/tag/llvm-";
     let mut versions = Vec::new();
-    let mut rest = json;
-    while let Some(pos) = rest.find("\"tag_name\"") {
-        rest = &rest[pos + "\"tag_name\"".len()..];
-        let trimmed = rest.trim_start();
-        let Some(after_colon) = trimmed.strip_prefix(':') else {
-            continue;
-        };
-        let after_ws = after_colon.trim_start();
-        let Some(after_quote) = after_ws.strip_prefix('"') else {
-            continue;
-        };
-        let Some(end_quote) = after_quote.find('"') else {
+    let mut rest = xml;
+    while let Some(pos) = rest.find(MARKER) {
+        rest = &rest[pos + MARKER.len()..];
+        let Some(end) = rest.find(['"', '\'', '<', ' ', '\r', '\n']) else {
             break;
         };
-        let tag = &after_quote[..end_quote];
-        rest = &after_quote[end_quote + 1..];
-        if let Some(ver) = tag.strip_prefix("llvm-")
-            && !ver.is_empty()
-            && !versions.iter().any(|v| v == ver)
-        {
+        let ver = &rest[..end];
+        rest = &rest[end..];
+        if !ver.is_empty() && !versions.iter().any(|v| v == ver) {
             versions.push(ver.to_string());
         }
     }
@@ -380,16 +369,24 @@ mod tests {
     }
 
     #[test]
-    fn parses_github_releases_versions() {
-        let json = r#"[
-            {"tag_name": "llvm-23.1.7", "name": "LLVM 23.1.7"},
-            {"tag_name":"llvm-23.1.6","name":"LLVM 23.1.6"},
-            {"tag_name": "v0.1.0", "name": "unrelated"},
-            {"tag_name": "llvm-23.1.7", "name": "duplicate"}
-        ]"#;
+    fn parses_github_releases_atom() {
+        let atom = r#"
+        <entry>
+          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/llvm-23.1.8"/>
+        </entry>
+        <entry>
+          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/llvm-23.1.7"/>
+        </entry>
+        <entry>
+          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/v0.1.0"/>
+        </entry>
+        <entry>
+          <link rel="alternate" type="text/html" href="https://github.com/cross-toolchains/llvm-slim/releases/tag/llvm-23.1.8"/>
+        </entry>
+        "#;
         assert_eq!(
-            parse_github_releases_versions(json),
-            vec!["23.1.7".to_string(), "23.1.6".to_string()]
+            parse_github_releases_atom(atom),
+            vec!["23.1.8".to_string(), "23.1.7".to_string()]
         );
     }
 
