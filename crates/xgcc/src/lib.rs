@@ -1,6 +1,9 @@
 //! `xgcc` — Portable prebuilt cross-GCC toolchain manager for Linux (`gnu`/`musl`),
 //! Windows MinGW-w64, and embedded bare-metal targets.
 
+#[cfg(feature = "cli")]
+pub mod cli;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

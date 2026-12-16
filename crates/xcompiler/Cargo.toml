@@ -11,7 +11,7 @@ categories.workspace = true
 
 [features]
 default = ["cli"]
-cli = ["dep:clap"]
+cli = ["dep:clap", "xllvm/cli", "xgcc/cli"]
 
 [[bin]]
 name = "xcompiler"

@@ -1,6 +1,9 @@
 //! `xllvm` — Portable slim LLVM (`clang` + `lld` + binutils) manager for
 //! zero-Docker cross-compilation.
 
+#[cfg(feature = "cli")]
+pub mod cli;
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};

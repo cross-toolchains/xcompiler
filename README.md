@@ -52,17 +52,17 @@ cargo install xcompiler
 xcompiler doctor
 
 # 2) Install portable slim LLVM (~26 MiB) and expose clang/lld in your shell
-xcompiler install llvm 23.1.7
-eval "$(xllvm env --managed)"
+xcompiler llvm install 23.1.7
+eval "$(xcompiler llvm env --managed)"
 clang hello.c -o hello
 
 # 3) Pair with xsysroot (xlinux / xdroid / xmac / xios / xohos) for cross-compilation
-xlinux splat --target x86_64-unknown-linux-gnu --clang "$(xllvm path --managed)"
+xlinux splat --target x86_64-unknown-linux-gnu --clang "$(xcompiler llvm path --managed)"
 ~/.cache/xlinux/splat/x86_64-unknown-linux-gnu.2.31/bin/x86_64-unknown-linux-gnu-clang hello.c -o hello_linux
 
 # 4) Or use xgcc to cross-compile Linux / Windows MinGW / ARM bare-metal
-xcompiler install gcc --target x86_64-pc-windows-gnu
-"$(xgcc path --target x86_64-pc-windows-gnu)" hello.c -o hello.exe
+xcompiler gcc install --target x86_64-pc-windows-gnu
+"$(xcompiler gcc path --target x86_64-pc-windows-gnu)" hello.c -o hello.exe
 
 # 5) Inspect the live Target x Host support matrix & test 4-mode fallback dispatch
 xcompiler matrix

@@ -25,11 +25,6 @@ enum Commands {
     Matrix,
     /// Inspect host and managed compiler availability.
     Doctor,
-    /// Install a portable LLVM or GCC toolchain.
-    Install {
-        #[command(subcommand)]
-        backend: InstallBackend,
-    },
     /// Resolve and install a compiler for a target using the 4-mode policy.
     Resolve {
         /// Target triple (Rust, LLVM, GNU, or Zig syntax).
@@ -45,33 +40,15 @@ enum Commands {
         #[arg(long, default_value = xllvm::DEFAULT_LLVM_VERSION)]
         llvm_version: String,
     },
-}
-
-#[derive(Debug, Subcommand)]
-enum InstallBackend {
-    /// Install portable slim LLVM (`clang` + `lld` + binutils).
+    /// Manage portable slim LLVM toolchains (same as `xllvm`).
     Llvm {
-        /// LLVM version to install.
-        #[arg(default_value = xllvm::DEFAULT_LLVM_VERSION)]
-        version: String,
-        /// Upstream source (`slim` or `kernel-org`).
-        #[arg(long, default_value = "slim")]
-        source: String,
-        /// Optional target triple (required only when `--fallback` is set).
-        #[arg(long)]
-        target: Option<String>,
-        /// Fallback to `xgcc` if `xllvm` does not support `--target`.
-        #[arg(long, default_value_t = false)]
-        fallback: bool,
+        #[command(subcommand)]
+        command: xllvm::cli::LlvmCommand,
     },
-    /// Install portable cross-GCC (`x86_64-pc-windows-gnu`, `aarch64-unknown-linux-gnu`, `arm-none-eabi`, etc.).
+    /// Manage portable cross-GCC toolchains (same as `xgcc`).
     Gcc {
-        /// Target triple.
-        #[arg(long)]
-        target: String,
-        /// Fallback to `xllvm` if `xgcc` has no prebuilt toolchain for `(host, target)`.
-        #[arg(long, default_value_t = false)]
-        fallback: bool,
+        #[command(subcommand)]
+        command: xgcc::cli::GccCommand,
     },
 }
 
@@ -148,7 +125,7 @@ fn main() -> ExitCode {
                     format!("xllvm ({})", xllvm::DEFAULT_LLVM_VERSION),
                     "not installed".to_string(),
                     llvm_cache.display().to_string(),
-                    "run `xcompiler install llvm`".to_string(),
+                    "run `xcompiler llvm install`".to_string(),
                 ]),
             }
             for spec in xgcc::SUPPORTED_TARGETS {
@@ -164,70 +141,8 @@ fn main() -> ExitCode {
             print_table(&["COMPILER", "STATUS", "PATH", "DETAILS"], rows);
             ExitCode::SUCCESS
         }
-        Commands::Install { backend } => match backend {
-            InstallBackend::Llvm {
-                version,
-                source,
-                target,
-                fallback,
-            } => {
-                let src = match xllvm::LlvmSource::parse(&source) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        eprintln!("[xcompiler] error: {e}");
-                        return ExitCode::FAILURE;
-                    }
-                };
-                if let Some(t) = target {
-                    let opts = ResolveOptions {
-                        backend: CompilerBackend::Llvm,
-                        fallback,
-                        llvm_version: version,
-                        llvm_source: src,
-                        ..ResolveOptions::default()
-                    };
-                    return match resolve_compiler(&t, &opts) {
-                        Ok(tc) => {
-                            println!("{}", tc.c_compiler().display());
-                            ExitCode::SUCCESS
-                        }
-                        Err(e) => {
-                            eprintln!("[xcompiler] error: {e}");
-                            ExitCode::FAILURE
-                        }
-                    };
-                }
-                let opts = xllvm::InstallOptions {
-                    version,
-                    source: src,
-                    ..xllvm::InstallOptions::default()
-                };
-                match xllvm::install_llvm(&opts) {
-                    Ok(_) => ExitCode::SUCCESS,
-                    Err(e) => {
-                        eprintln!("[xcompiler] error: {e}");
-                        ExitCode::FAILURE
-                    }
-                }
-            }
-            InstallBackend::Gcc { target, fallback } => {
-                let opts = ResolveOptions {
-                    backend: CompilerBackend::Gcc,
-                    fallback,
-                    ..ResolveOptions::default()
-                };
-                match resolve_compiler(&target, &opts) {
-                    Ok(tc) => {
-                        println!("{}", tc.c_compiler().display());
-                        ExitCode::SUCCESS
-                    }
-                    Err(e) => {
-                        eprintln!("[xcompiler] error: {e}");
-                        ExitCode::FAILURE
-                    }
-                }
-            }
-        },
+        Commands::Llvm { command } => xllvm::cli::run(command),
+        Commands::Gcc { command } => xgcc::cli::run(command),
         Commands::Resolve {
             target,
             backend,
