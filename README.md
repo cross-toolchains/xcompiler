@@ -17,7 +17,7 @@ Pairs directly with [`xsysroot`](https://github.com/cross-toolchains/xsysroot) a
 | [`xllvm`](crates/xllvm/README.md) | **LLVM** (`clang` + `lld` + binutils) | Linux, Windows MSVC & gnullvm, macOS, iOS, Android, OpenHarmony, WebAssembly | [`cross-toolchains/llvm-slim`](https://github.com/cross-toolchains/llvm-slim)<br>[`kernel.org/pub/tools/llvm`](https://www.kernel.org/pub/tools/llvm/) |
 | [`xgcc`](crates/xgcc/README.md) | **GCC** (cross) | Linux (`gnu` / `musl`), Windows MinGW (`*-pc-windows-gnu`), Embedded bare-metal (`arm-none-eabi`, `aarch64-none-elf`, `riscv-none-elf`, `xtensa-esp-elf`) | [`cross-tools/gnu-cross`](https://github.com/cross-tools/gnu-cross), [`cross-tools/musl-cross`](https://github.com/cross-tools/musl-cross)<br>[`messense/homebrew-macos-cross-toolchains`](https://github.com/messense/homebrew-macos-cross-toolchains)<br>[Arm GNU Toolchain](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)<br>[`xpack-dev-tools/*-gcc-xpack`](https://github.com/xpack-dev-tools)<br>[`espressif/crosstool-NG`](https://github.com/espressif/crosstool-NG) |
 | `xcompiler` | Unified CLI + Lib | Re-exports `xllvm` & `xgcc` with 4-mode fallback dispatch (`ResolveOptions`) and `xcompiler matrix` | — |
-| `xcompiler-core` | Shared Lib | Streaming HTTP, pure-Rust `.tar.xz`/`.tar.gz`/`.zip`, progress bars, `cli-table` | — |
+| `xcompiler-core` | Shared Lib | Streaming HTTP, pure-Rust `.tar.xz`/`.tar.gz`/`.zip`, progress bars, table formatting | — |
 
 See **[`docs/target-matrix.md`](docs/target-matrix.md)** for the full Target × Host support matrix and the 4-mode dispatch policy (`strict llvm`, `strict gcc`, `llvm first fallback gcc`, `gcc first fallback llvm`).
 

@@ -22,7 +22,11 @@ struct Cli {
 #[derive(Debug, Subcommand)]
 enum Commands {
     /// List supported cross-GCC targets and upstream providers.
-    List,
+    List {
+        /// Show full provider repository and target descriptions.
+        #[arg(short, long)]
+        verbose: bool,
+    },
     /// Download and install a cross-GCC toolchain for `--target`.
     Install(TargetArgs),
     /// Print the installed `*-gcc` binary path for `--target`.
@@ -40,30 +44,67 @@ struct TargetArgs {
     cache_dir: Option<PathBuf>,
 }
 
+fn short_provider(provider: &str) -> &'static str {
+    match provider {
+        p if p.starts_with("xpack-dev-tools/") => "xPack",
+        "cross-tools/gnu-cross" => "gnu-cross",
+        "cross-tools/musl-cross" => "musl-cross",
+        "messense/homebrew-macos-cross-toolchains" => "messense",
+        "Arm GNU Toolchain" => "Arm",
+        "espressif/crosstool-NG" => "Espressif",
+        _ => "custom",
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
-        Commands::List => {
+        Commands::List { verbose } => {
             let host = host_triple().ok();
+            if let Some(h) = host {
+                println!("Cross-GCC targets (host: {h})");
+            }
             let rows = SUPPORTED_TARGETS
                 .iter()
                 .map(|s| {
                     let (version, provider) = match host {
                         Some(h) => match resolve_gcc_download(*s, h) {
-                            Ok(dl) => (dl.version.to_string(), dl.provider.to_string()),
-                            Err(_) => ("-".to_string(), format!("(unsupported on {h})")),
+                            Ok(dl) => {
+                                let label = if verbose {
+                                    dl.provider.to_string()
+                                } else {
+                                    short_provider(dl.provider).to_string()
+                                };
+                                (dl.version.to_string(), label)
+                            }
+                            Err(_) => ("-".to_string(), "unsupported".to_string()),
                         },
-                        None => (s.version.to_string(), s.provider.to_string()),
+                        None => {
+                            let label = if verbose {
+                                s.provider.to_string()
+                            } else {
+                                short_provider(s.provider).to_string()
+                            };
+                            (s.version.to_string(), label)
+                        }
                     };
-                    vec![
-                        s.target.to_string(),
-                        version,
-                        provider,
-                        s.description.to_string(),
-                    ]
+                    if verbose {
+                        vec![
+                            s.target.to_string(),
+                            version,
+                            provider,
+                            s.description.to_string(),
+                        ]
+                    } else {
+                        vec![s.target.to_string(), version, provider]
+                    }
                 })
                 .collect();
-            print_table(&["TARGET", "VERSION", "PROVIDER", "DESCRIPTION"], rows);
+            if verbose {
+                print_table(&["TARGET", "VERSION", "PROVIDER", "DESCRIPTION"], rows);
+            } else {
+                print_table(&["TARGET", "VERSION", "PROVIDER"], rows);
+            }
             ExitCode::SUCCESS
         }
         Commands::Install(args) => {

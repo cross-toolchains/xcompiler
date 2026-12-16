@@ -1,13 +1,12 @@
-//! Shared terminal progress bars, `cli-table` rendering, host detection,
+//! Shared terminal progress bars, borderless table rendering, host detection,
 //! streaming HTTP downloads, and pure-Rust archive extraction for `xcompiler`.
 
 use std::env;
 use std::fs::{self, File};
-use std::io::{self, BufReader, Read, Write};
+use std::io::{self, BufReader, IsTerminal, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
-use cli_table::{Cell, Style, Table, print_stdout};
 use flate2::read::MultiGzDecoder;
 use indicatif::{ProgressBar, ProgressStyle};
 use zip::ZipArchive;
@@ -31,15 +30,50 @@ pub fn make_bytes_bar(prefix: &'static str, len: u64, icon: &str, label: &str) -
     pb
 }
 
-/// Renders a Unicode-bordered table with bold headers to stdout using `cli-table`.
+/// Renders a borderless, `gh`/`brew`-style aligned table to stdout.
+///
+/// - Interactive TTYs get bold headers.
+/// - Piped stdout gets plain space-aligned text for clean scripting.
 pub fn print_table(headers: &[&str], rows: Vec<Vec<String>>) {
-    let title: Vec<_> = headers.iter().map(|h| h.cell().bold(true)).collect();
-    let body: Vec<Vec<_>> = rows
-        .into_iter()
-        .map(|row| row.into_iter().map(|c| c.cell()).collect())
-        .collect();
-    let table = body.table().title(title);
-    let _ = print_stdout(table);
+    let ncols = headers.len();
+    if ncols == 0 {
+        return;
+    }
+
+    let is_tty = io::stdout().is_terminal();
+    let mut widths: Vec<usize> = headers.iter().map(|h| h.chars().count()).collect();
+    for row in &rows {
+        for (i, cell) in row.iter().take(ncols).enumerate() {
+            widths[i] = widths[i].max(cell.chars().count());
+        }
+    }
+
+    const GAP: usize = 2;
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    let render_row = |cells: &[&str], bold: bool, out: &mut io::BufWriter<io::StdoutLock<'_>>| {
+        if bold && is_tty {
+            let _ = write!(out, "\x1b[1m");
+        }
+        for (i, text) in cells.iter().take(ncols).enumerate() {
+            if i + 1 == ncols {
+                let _ = write!(out, "{text}");
+            } else {
+                let pad = widths[i].saturating_sub(text.chars().count()) + GAP;
+                let _ = write!(out, "{text}{:pad$}", "");
+            }
+        }
+        if bold && is_tty {
+            let _ = write!(out, "\x1b[0m");
+        }
+        let _ = writeln!(out);
+    };
+
+    render_row(headers, true, &mut out);
+    for row in &rows {
+        let refs: Vec<&str> = row.iter().map(String::as_str).collect();
+        render_row(&refs, false, &mut out);
+    }
+    let _ = out.flush();
 }
 
 /// Resolves `~/.cache/<tool>` (or `%USERPROFILE%\.cache\<tool>` on Windows).

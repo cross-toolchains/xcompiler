@@ -79,21 +79,11 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
         Commands::List => {
-            let rows = vec![
-                vec![
-                    "xllvm".to_string(),
-                    "LLVM (clang + lld)".to_string(),
-                    "All OS targets (Linux / Win MSVC & gnullvm / macOS / iOS / Android / OHOS / Wasm)".to_string(),
-                    "cross-toolchains/llvm-slim".to_string(),
-                ],
-                vec![
-                    "xgcc".to_string(),
-                    "GCC (cross)".to_string(),
-                    "Linux (gnu/musl), Windows MinGW (`*-pc-windows-gnu`), Embedded bare-metal (`arm`/`aarch64`/`riscv`/`xtensa`)".to_string(),
-                    "xPack / cross-tools / messense / Arm / Espressif".to_string(),
-                ],
-            ];
-            print_table(&["TOOL", "ENGINE", "TARGETS", "UPSTREAM"], rows);
+            println!("xllvm  LLVM (clang + lld) · cross-toolchains/llvm-slim");
+            println!("       Linux, Windows, macOS, iOS, Android, OHOS, Wasm, eBPF");
+            println!();
+            println!("xgcc   GCC (cross) · xPack / cross-tools / messense / Arm / Espressif");
+            println!("       Linux (gnu/musl), Windows MinGW, Embedded (arm/aarch64/riscv/xtensa)");
             ExitCode::SUCCESS
         }
         Commands::Matrix => {

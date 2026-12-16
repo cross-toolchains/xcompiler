@@ -22,7 +22,7 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// List available LLVM versions and download URLs for the current host.
+    /// List available LLVM versions for the current host.
     List {
         /// Upstream source (`slim` or `kernel-org`).
         #[arg(long, default_value = "slim")]
@@ -33,6 +33,9 @@ enum Commands {
         /// Display all available versions without truncation.
         #[arg(long)]
         all: bool,
+        /// Show full download URLs.
+        #[arg(long)]
+        urls: bool,
     },
     /// Download and install a portable slim LLVM toolchain.
     Install(InstallArgs),
@@ -81,7 +84,12 @@ struct ResolveArgs {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     match cli.command {
-        Commands::List { source, limit, all } => {
+        Commands::List {
+            source,
+            limit,
+            all,
+            urls,
+        } => {
             let src = match LlvmSource::parse(&source) {
                 Ok(s) => s,
                 Err(e) => {
@@ -103,21 +111,40 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
+            let cache_dir = default_cache_dir();
             let total = versions.len();
             let shown = if all {
                 &versions[..]
             } else {
                 &versions[..total.min(limit)]
             };
-            let rows: Vec<Vec<String>> = shown
-                .iter()
-                .filter_map(|v| {
-                    llvm_download_url(v, src, host)
-                        .ok()
-                        .map(|(url, _)| vec![v.clone(), host.to_string(), url])
-                })
-                .collect();
-            print_table(&["VERSION", "HOST", "URL"], rows);
+            println!("LLVM versions ({source} · {host})");
+            let max_ver_len = shown.iter().map(|v| v.len()).max().unwrap_or(0);
+            for v in shown {
+                let Ok((url, _)) = llvm_download_url(v, src, host) else {
+                    continue;
+                };
+                let installed = find_managed_llvm(&cache_dir, v).is_some();
+                let is_default = v == DEFAULT_LLVM_VERSION;
+                let marker = if installed { "*" } else { " " };
+                let mut tags = Vec::new();
+                if is_default {
+                    tags.push("default");
+                }
+                if installed {
+                    tags.push("installed");
+                }
+                let tag_suffix = if tags.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({})", tags.join(", "))
+                };
+                if urls {
+                    println!("{marker} {v:<max_ver_len$}  {url}{tag_suffix}");
+                } else {
+                    println!("{marker} {v}{tag_suffix}");
+                }
+            }
             if !all && total > shown.len() {
                 eprintln!(
                     "Showing latest {} of {total} versions (use `--all` or `--limit <N>` to see more).",

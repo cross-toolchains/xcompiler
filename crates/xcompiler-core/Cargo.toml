@@ -10,7 +10,6 @@ keywords = ["compiler", "llvm", "gcc", "toolchain", "cross"]
 categories.workspace = true
 
 [dependencies]
-cli-table.workspace = true
 flate2.workspace = true
 indicatif.workspace = true
 lzma-rs.workspace = true
