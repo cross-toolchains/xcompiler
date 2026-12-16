@@ -128,11 +128,7 @@ pub fn llvm_supports_target(target: &str) -> bool {
         }
     }
 
-    let first = target
-        .split('-')
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
+    let first = target.split('-').next().unwrap_or("").to_ascii_lowercase();
     matches!(
         first.as_str(),
         "x86"
