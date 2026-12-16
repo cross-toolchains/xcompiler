@@ -7,8 +7,9 @@ use clap::{Args, Parser, Subcommand};
 
 use xcompiler_core::{host_triple, print_table};
 use xllvm::{
-    DEFAULT_LLVM_VERSION, InstallOptions, KNOWN_LLVM_VERSIONS, LlvmSource, default_cache_dir,
-    detect_host_llvm, find_managed_llvm, install_llvm, llvm_download_url, resolve_or_install,
+    DEFAULT_LLVM_VERSION, InstallOptions, LlvmSource, default_cache_dir, detect_host_llvm,
+    find_managed_llvm, install_llvm, list_available_versions, llvm_download_url,
+    resolve_or_install,
 };
 
 /// Portable slim LLVM (`clang` + `lld` + binutils) manager.
@@ -89,12 +90,19 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
-            let rows: Vec<Vec<String>> = KNOWN_LLVM_VERSIONS
+            let versions = match list_available_versions(src, host) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("[xllvm] error: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let rows: Vec<Vec<String>> = versions
                 .iter()
                 .filter_map(|v| {
                     llvm_download_url(v, src, host)
                         .ok()
-                        .map(|(url, _)| vec![v.to_string(), host.to_string(), url])
+                        .map(|(url, _)| vec![v.clone(), host.to_string(), url])
                 })
                 .collect();
             print_table(&["VERSION", "HOST", "URL"], rows);

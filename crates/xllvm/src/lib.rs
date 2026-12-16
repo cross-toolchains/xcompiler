@@ -7,12 +7,16 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use xcompiler_core::{
-    default_tool_cache_dir, download_to_file, extract_archive, format_status, host_triple,
-    make_bytes_bar,
+    default_tool_cache_dir, download_to_file, extract_archive, fetch_text, format_status,
+    host_triple, make_bytes_bar,
 };
 
 pub const DEFAULT_LLVM_VERSION: &str = "23.1.7";
-pub const KNOWN_LLVM_VERSIONS: &[&str] = &["23.1.7", "23.1.5", "22.1.0", "21.1.0"];
+
+const LLVM_SLIM_RELEASES_API: &str =
+    "https://api.github.com/repos/cross-toolchains/llvm-slim/releases?per_page=100";
+const KERNEL_ORG_SHA256SUMS_URL: &str =
+    "https://www.kernel.org/pub/tools/llvm/files/sha256sums.asc";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LlvmSource {
@@ -70,6 +74,16 @@ pub fn default_cache_dir() -> PathBuf {
     default_tool_cache_dir("xllvm")
 }
 
+fn kernel_org_arch(host: &str) -> Result<&'static str, String> {
+    match host {
+        "x86_64-unknown-linux-gnu" => Ok("x86_64"),
+        "aarch64-unknown-linux-gnu" => Ok("aarch64"),
+        other => Err(format!(
+            "kernel.org/pub/tools/llvm only provides Linux x86_64/aarch64 hosts (current host: `{other}`)"
+        )),
+    }
+}
+
 /// Builds the download URL and archive filename for a given LLVM version, source, and host triple.
 pub fn llvm_download_url(
     version: &str,
@@ -90,20 +104,79 @@ pub fn llvm_download_url(
             Ok((url, filename))
         }
         LlvmSource::KernelOrg => {
-            let arch = match host {
-                "x86_64-unknown-linux-gnu" => "x86_64",
-                "aarch64-unknown-linux-gnu" => "arm64",
-                other => {
-                    return Err(format!(
-                        "kernel.org/pub/tools/llvm only provides Linux x86_64/arm64 hosts (current host: `{other}`)"
-                    ));
-                }
-            };
+            let arch = kernel_org_arch(host)?;
             let filename = format!("llvm-{version}-{arch}.tar.xz");
             let url = format!("https://www.kernel.org/pub/tools/llvm/files/{filename}");
             Ok((url, filename))
         }
     }
+}
+
+/// Fetches the list of available LLVM versions (newest first) from `source` for `host`.
+pub fn list_available_versions(source: LlvmSource, host: &str) -> Result<Vec<String>, String> {
+    match source {
+        LlvmSource::Slim => {
+            let body = fetch_text(LLVM_SLIM_RELEASES_API)?;
+            Ok(parse_github_releases_versions(&body))
+        }
+        LlvmSource::KernelOrg => {
+            let arch = kernel_org_arch(host)?;
+            let body = fetch_text(KERNEL_ORG_SHA256SUMS_URL)?;
+            Ok(parse_kernel_org_sha256sums(&body, arch))
+        }
+    }
+}
+
+fn parse_github_releases_versions(json: &str) -> Vec<String> {
+    let mut versions = Vec::new();
+    let mut rest = json;
+    while let Some(pos) = rest.find("\"tag_name\"") {
+        rest = &rest[pos + "\"tag_name\"".len()..];
+        let trimmed = rest.trim_start();
+        let Some(after_colon) = trimmed.strip_prefix(':') else {
+            continue;
+        };
+        let after_ws = after_colon.trim_start();
+        let Some(after_quote) = after_ws.strip_prefix('"') else {
+            continue;
+        };
+        let Some(end_quote) = after_quote.find('"') else {
+            break;
+        };
+        let tag = &after_quote[..end_quote];
+        rest = &after_quote[end_quote + 1..];
+        if let Some(ver) = tag.strip_prefix("llvm-")
+            && !ver.is_empty()
+            && !versions.iter().any(|v| v == ver)
+        {
+            versions.push(ver.to_string());
+        }
+    }
+    versions
+}
+
+fn parse_kernel_org_sha256sums(body: &str, arch: &str) -> Vec<String> {
+    let suffix = format!("-{arch}.tar.xz");
+    let mut versions = Vec::new();
+    for line in body.lines() {
+        let mut parts = line.split_whitespace();
+        let Some(_hash) = parts.next() else {
+            continue;
+        };
+        let Some(filename) = parts.next() else {
+            continue;
+        };
+        if let Some(ver) = filename
+            .strip_prefix("llvm-")
+            .and_then(|s| s.strip_suffix(&suffix))
+            && !ver.is_empty()
+            && !versions.iter().any(|v| v == ver)
+        {
+            versions.push(ver.to_string());
+        }
+    }
+    versions.reverse();
+    versions
 }
 
 /// Detects a healthy host LLVM installation that has BOTH `clang` and `lld`.
@@ -294,8 +367,52 @@ mod tests {
             url,
             "https://www.kernel.org/pub/tools/llvm/files/llvm-23.1.7-x86_64.tar.xz"
         );
+        let (arm_url, _) =
+            llvm_download_url("23.1.7", LlvmSource::KernelOrg, "aarch64-unknown-linux-gnu")
+                .unwrap();
+        assert_eq!(
+            arm_url,
+            "https://www.kernel.org/pub/tools/llvm/files/llvm-23.1.7-aarch64.tar.xz"
+        );
         assert!(
             llvm_download_url("23.1.7", LlvmSource::KernelOrg, "aarch64-apple-darwin").is_err()
+        );
+    }
+
+    #[test]
+    fn parses_github_releases_versions() {
+        let json = r#"[
+            {"tag_name": "llvm-23.1.7", "name": "LLVM 23.1.7"},
+            {"tag_name":"llvm-23.1.6","name":"LLVM 23.1.6"},
+            {"tag_name": "v0.1.0", "name": "unrelated"},
+            {"tag_name": "llvm-23.1.7", "name": "duplicate"}
+        ]"#;
+        assert_eq!(
+            parse_github_releases_versions(json),
+            vec!["23.1.7".to_string(), "23.1.6".to_string()]
+        );
+    }
+
+    #[test]
+    fn parses_kernel_org_sha256sums() {
+        let manifest = "\
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+58c222af  llvm-11.1.0-aarch64.tar.gz
+e5e0c909  llvm-11.1.0-x86_64.tar.xz
+83915e78  llvm-11.1.0-aarch64.tar.xz
+fb1a2d46  llvm-23.1.7-aarch64.tar.xz
+2b55a30e  llvm-23.1.7-x86_64.tar.xz
+-----BEGIN PGP SIGNATURE-----
+";
+        assert_eq!(
+            parse_kernel_org_sha256sums(manifest, "x86_64"),
+            vec!["23.1.7".to_string(), "11.1.0".to_string()]
+        );
+        assert_eq!(
+            parse_kernel_org_sha256sums(manifest, "aarch64"),
+            vec!["23.1.7".to_string(), "11.1.0".to_string()]
         );
     }
 }

@@ -63,6 +63,20 @@ pub fn host_triple() -> Result<&'static str, String> {
     }
 }
 
+/// Performs an HTTP GET and returns the UTF-8 response body as a `String`.
+pub fn fetch_text(url: &str) -> Result<String, String> {
+    let agent = ureq::Agent::new_with_defaults();
+    let mut response = agent
+        .get(url)
+        .header("User-Agent", "xcompiler")
+        .call()
+        .map_err(|e| format!("HTTP GET {url} failed: {e}"))?;
+    response
+        .body_mut()
+        .read_to_string()
+        .map_err(|e| format!("failed reading response body from {url}: {e}"))
+}
+
 /// Downloads `url` to `dest` with a streaming progress bar.
 pub fn download_to_file(url: &str, dest: &Path, pb: &ProgressBar) -> Result<(), String> {
     if let Some(parent) = dest.parent() {
